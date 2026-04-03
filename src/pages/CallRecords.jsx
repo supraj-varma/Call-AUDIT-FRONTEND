@@ -27,7 +27,7 @@ import { useAuth } from "../context/AuthContext";
 const StatusBadge = ({ type, label }) => {
   const styles = {
     "Lead Inquiry": "bg-primary/10 text-primary border-primary/20",
-    "Fee Follow-up": "bg-accent/10 text-accent border-accent/20",
+    "CG-Student": "bg-accent/10 text-accent border-accent/20",
     Sponsorship: "bg-amber-500/10 text-amber-500 border-amber-500/20",
     "General Support":
       "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
