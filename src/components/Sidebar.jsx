@@ -12,6 +12,7 @@ import {
   Moon,
   UserPlus,
   X,
+  Target,
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
@@ -163,6 +164,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen })
             <SidebarGroup title="Operations" isCollapsed={!showFullSidebar}>
               <SidebarItem to="/counselors" label="Counselors" icon={Users} isCollapsed={!showFullSidebar} />
               <SidebarItem to="/users" label="User Management" icon={UserPlus} isCollapsed={!showFullSidebar} />
+              <SidebarItem to="/leaderboard" label="Leaderboard" icon={Target} isCollapsed={!showFullSidebar} />
             </SidebarGroup>
           )}
         </nav>

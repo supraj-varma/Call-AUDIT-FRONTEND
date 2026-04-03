@@ -25,6 +25,8 @@ const UserRow = ({ user, onEdit, onDelete }) => {
     switch (role?.toLowerCase()) {
       case "admin":
         return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.1)]";
+      case "auditor":
+        return "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 shadow-[0_0_10px_rgba(168,85,247,0.1)]";
       case "mentor":
         return "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20 shadow-[0_0_10px_rgba(139,92,246,0.1)]";
       default:
@@ -124,19 +126,22 @@ const UserManagementPage = () => {
     setIsLoading(true);
     try {
       const { data } = await authService.getUsers();
-      // Normalize backend response (admins and members arrays)
       const admins = (data.admins || []).map((u) => ({
         ...u,
         role: "Admin",
         active: true,
         permissions: "Full Access",
       }));
-      const members = (data.members || []).map((u) => ({
-        ...u,
-        role: "User",
-        active: false,
-        permissions: "Standard Access",
-      }));
+      const members = (data.members || []).map((u) => {
+        const isAuditor = u.name && u.name.includes("[AUDITOR]");
+        return {
+          ...u,
+          name: isAuditor ? u.name.replace(" [AUDITOR]", "") : u.name,
+          role: isAuditor ? "Auditor" : "User",
+          active: false,
+          permissions: isAuditor ? "Audit Access" : "Standard Access",
+        };
+      });
       setPersonnel([...admins, ...members]);
     } catch (err) {
       console.error("Failed to sync personnel nodes", err);
@@ -157,6 +162,15 @@ const UserManagementPage = () => {
         await authService.promoteMember(editingUser.id);
       } else if (editingUser.role === "Admin" && newRole === "User") {
         await authService.demoteAdmin(editingUser.id);
+      } else if (editingUser.role === "Auditor" && newRole === "Admin") {
+        await authService.promoteMember(editingUser.id);
+      } else if (editingUser.role === "Admin" && newRole === "Auditor") {
+        alert("Cannot safely convert Admin to Auditor right now. Delete and re-deploy.");
+      } else if (
+        (editingUser.role === "User" && newRole === "Auditor") ||
+        (editingUser.role === "Auditor" && newRole === "User")
+      ) {
+        alert("Cannot modify Audit clearance directly. Delete and re-deploy agent.");
       }
       await fetchRegistry();
       setEditingUser(null);
@@ -211,10 +225,11 @@ const UserManagementPage = () => {
     }
 
     try {
+      const finalName = newRole === "Auditor" ? `${newName} [AUDITOR]` : newName;
       const { data } = await authService.addMember({
         email: newEmail,
         password: newPassword,
-        name: newName,
+        name: finalName,
         phone: newPhone,
       });
       
@@ -394,10 +409,11 @@ const UserManagementPage = () => {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">
                   Clearance Role
                 </label>
-                <div className="grid grid-cols-2 gap-3 mt-1">
+                <div className="grid grid-cols-3 gap-3 mt-1">
                   {[
                     { id: "User", label: "Member", icon: Users },
-                    { id: "Admin", label: "Admin", icon: ShieldCheck },
+                    { id: "Auditor", label: "Auditor", icon: ShieldCheck },
+                    { id: "Admin", label: "Admin", icon: ShieldAlert },
                   ].map((role) => (
                     <button
                       key={role.id}
@@ -508,25 +524,31 @@ const UserManagementPage = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {[
                 {
                   role: "User",
                   label: "Member",
-                  desc: "Access basic operations",
+                  desc: "Counselor Access",
                   icon: Users,
+                },
+                {
+                  role: "Auditor",
+                  label: "Auditor",
+                  desc: "Quality Auth",
+                  icon: ShieldCheck,
                 },
                 {
                   role: "Admin",
                   label: "Admin",
-                  desc: "Full system control",
-                  icon: ShieldCheck,
+                  desc: "System Admin",
+                  icon: ShieldAlert,
                 },
               ].map((card) => (
                 <button
                   key={card.role}
                   onClick={() =>
-                    handleUpdateRole(card.role === "User" ? "User" : "Admin")
+                    handleUpdateRole(card.role)
                   }
                   disabled={isUpdating}
                   className={cn(

@@ -60,4 +60,13 @@ export const transcribeService = {
   getCounselors: () => api.get("/counselors"),
 };
 
+// Audit Services
+export const auditService = {
+  getClaims: () => api.get("/audit/claims"),
+  claimAudit: (data) => api.post("/audit/claim", data),
+  releaseAudit: (data) => api.post("/audit/release", data),
+  submitAudit: (data) => api.post("/audit/submit", data),
+  getHistory: () => api.get("/audit/history"),
+};
+
 export default api;

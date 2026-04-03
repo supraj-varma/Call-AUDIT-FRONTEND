@@ -8,15 +8,17 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./pages/Login";
 import DashboardPage from "./pages/Dashboard";
 import MemberDashboardPage from "./pages/MemberDashboard";
+import AuditDashboardPage from "./pages/AuditDashboard";
 import CallRecordsPage from "./pages/CallRecords";
 import TranscribePage from "./pages/Transcribe";
 import CounselorsPage from "./pages/Counselors";
 import UserManagementPage from "./pages/UserManagement";
+import LeaderboardPage from "./pages/Leaderboard";
 import NotFoundPage from "./pages/NotFound";
 import { useAuth } from "./context/AuthContext";
 
 const RootDashboard = () => {
-  const { user, isAdmin, isLoading } = useAuth();
+  const { user, isAdmin, isAuditor, isLoading } = useAuth();
   if (isLoading)
     return (
       <div className="min-h-screen bg-background-base flex items-center justify-center font-black text-text-dim/20 animate-pulse uppercase tracking-[1rem]">
@@ -24,7 +26,9 @@ const RootDashboard = () => {
       </div>
     );
   if (!user) return <Navigate to="/login" replace />;
-  return isAdmin ? <DashboardPage /> : <MemberDashboardPage />;
+  if (isAdmin) return <DashboardPage />;
+  if (isAuditor) return <AuditDashboardPage />;
+  return <MemberDashboardPage />;
 };
 
 function App() {
@@ -82,6 +86,15 @@ function App() {
                   element={
                     <ProtectedRoute adminOnly>
                       <UserManagementPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/leaderboard"
+                  element={
+                    <ProtectedRoute adminOnly>
+                      <LeaderboardPage />
                     </ProtectedRoute>
                   }
                 />

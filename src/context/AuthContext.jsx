@@ -59,10 +59,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   const isAdmin = user?.role === "admin";
+  const isAuditor = user?.name?.includes("[AUDITOR]");
 
   return (
     <AuthContext.Provider
-      value={{ user, token, login, logout, isAdmin, isLoading }}
+      value={{ user, token, login, logout, isAdmin, isAuditor, isLoading }}
     >
       {children}
     </AuthContext.Provider>

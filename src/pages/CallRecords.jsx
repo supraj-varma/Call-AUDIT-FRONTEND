@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { cn, Button } from "../components/ui";
-import { transcribeService } from "../utils/api";
+import { transcribeService, auditService } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 
 const StatusBadge = ({ type, label }) => {
@@ -49,7 +49,7 @@ const StatusBadge = ({ type, label }) => {
   );
 };
 
-const RecordRow = ({ record, onDelete, onView }) => (
+const RecordRow = ({ record, history, onDelete, onView }) => (
   <tr
     onClick={() => onView(record.job_id || record.id)}
     className="group hover:bg-muted/50 transition-all border-b border-border cursor-pointer text-foreground"
@@ -62,6 +62,14 @@ const RecordRow = ({ record, onDelete, onView }) => (
         <span className="text-[10px] mt-1 font-medium text-muted-foreground opacity-60 truncate max-w-[12rem]">
           {record.filename}
         </span>
+        {history && (
+            <div className="mt-2 flex items-center gap-1.5 px-2 py-1 bg-purple-500/10 border border-purple-500/20 rounded-md w-fit">
+               <CheckCircle2 className="w-3 h-3 text-purple-500" />
+               <span className="text-[8px] font-black uppercase tracking-widest text-purple-600 dark:text-purple-400">
+                  Audited by {history.auditor_name}
+               </span>
+            </div>
+        )}
       </div>
     </td>
     <td className="py-5 px-6 hidden md:table-cell">
@@ -138,6 +146,8 @@ const CallRecordsPage = () => {
   const [records, setRecords] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [claims, setClaims] = useState({});
+  const [history, setHistory] = useState([]);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -191,8 +201,11 @@ const CallRecordsPage = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const { data } = await transcribeService.getRecords();
-      let allRecords = Array.isArray(data) ? data : data.records || [];
+      const [recordsRes, historyRes] = await Promise.all([
+        transcribeService.getRecords(),
+        auditService.getHistory().catch(() => ({ data: [] }))
+      ]);
+      let allRecords = Array.isArray(recordsRes.data) ? recordsRes.data : recordsRes.data.records || [];
       
       // AUTHORITY FILTER: Members only see their own signatures
       if (!isAdmin && user?.name) {
@@ -203,6 +216,7 @@ const CallRecordsPage = () => {
       }
       
       setRecords(allRecords);
+      setHistory(Array.isArray(historyRes.data) ? historyRes.data : []);
       setCurrentPage(1); // Reset on refresh
     } catch (err) {
       setError("Failed to stream records from master index.");
@@ -214,6 +228,24 @@ const CallRecordsPage = () => {
   useEffect(() => {
     if (user) fetchRecords();
   }, [user, isAdmin]);
+
+  // Polling for claims so Admin can see actively locked records
+  useEffect(() => {
+    let interval;
+    const fetchClaims = async () => {
+      try {
+        const { data } = await auditService.getClaims();
+        setClaims(data);
+      } catch (err) {
+         // ignore
+      }
+    };
+    if (isAdmin) {
+      fetchClaims();
+      interval = setInterval(fetchClaims, 3000);
+    }
+    return () => clearInterval(interval);
+  }, [isAdmin]);
 
   const handleDelete = async (id) => {
     if (
@@ -641,14 +673,22 @@ const CallRecordsPage = () => {
               </thead>
               <tbody className="divide-y divide-border/50">
                 {currentItems.length > 0 ? (
-                  currentItems.map((record) => (
-                    <RecordRow
-                      key={record.job_id || record.id}
-                      record={record}
-                      onDelete={handleDelete}
-                      onView={handleViewDetail}
-                    />
-                  ))
+                  currentItems.map((record) => {
+                    const claim = claims[record.job_id || record.id];
+                    return (
+                      <RecordRow
+                        key={record.job_id || record.id}
+                        record={{
+                          ...record,
+                          // Add a fake tag to the customer name if claimed (simple UI trick without rewriting RecordRow entirely)
+                          customer_name: claim ? `${record.customer_name || record.customer || "Unknown"} (🔒 ${claim.auditor_name})` : record.customer_name || record.customer
+                        }}
+                        history={history.find(h => h.job_id === (record.job_id || record.id))}
+                        onDelete={handleDelete}
+                        onView={handleViewDetail}
+                      />
+                    );
+                  })
                 ) : (
                   <tr>
                     <td
